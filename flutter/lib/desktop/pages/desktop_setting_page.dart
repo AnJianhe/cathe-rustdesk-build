@@ -2661,6 +2661,28 @@ class _AboutState extends State<_About> {
               SelectionArea(
                   child: Text('${translate('ID')}: $myId')
                       .marginSymmetric(vertical: 4.0)),
+              // CATHE modification, 2026-12-22: provide source and AGPL notice.
+              // Upstream: rustdesk/rustdesk 1.5.5 (c8fcee54fa301850cbe22190e0c2dc38ba4f67bf).
+              // This notice does not change or replace upstream copyright/license.
+              const SelectionArea(
+                child: Text('CATHE RENTAL integration · Based on RustDesk · AGPL-3.0'),
+              ),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://github.com/AnJianhe/rustdesk/tree/cathe-base-1.5.5');
+                  },
+                  child: const Text(
+                    'CATHE source code / 源代码',
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://github.com/AnJianhe/rustdesk/blob/cathe-base-1.5.5/LICENCE');
+                  },
+                  child: const Text(
+                    'GNU AGPL-3.0 license / 开源许可',
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
                     launchUrlString('https://rustdesk.com/privacy.html');
