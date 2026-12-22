@@ -46,8 +46,8 @@ class _CatheInstallerCardState extends State<CatheInstallerCard> {
     });
     try {
       final support = await getApplicationSupportDirectory();
-      final directory = Directory(
-          '${support.path}/cathe-installer/$_catheInstallerVersion');
+      final directory =
+          Directory('${support.path}/cathe-installer/$_catheInstallerVersion');
       await directory.create(recursive: true);
       final assets = <String>{
         ..._catheInstallerAssets,
@@ -98,10 +98,10 @@ class _CatheInstallerCardState extends State<CatheInstallerCard> {
       margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withOpacity(0.08),
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: theme.colorScheme.primary.withOpacity(0.25),
+          color: theme.colorScheme.primary.withValues(alpha: 0.25),
         ),
       ),
       child: Column(
