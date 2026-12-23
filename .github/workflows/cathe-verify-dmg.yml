@@ -1,0 +1,82 @@
+name: CATHE verify published ARM64 DMG
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - name: Download published DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cathe"
+          curl -L --fail --retry 3 --max-time 300 \
+            -o "$RUNNER_TEMP/cathe/CATHE-RustDesk-arm64-1.5.5-unsigned.dmg" \
+            "https://github.com/AnJianhe/cathe-rustdesk-build/releases/download/cathe-rustdesk-arm64-1.5.5-unsigned.20261223/CATHE-RustDesk-arm64-1.5.5-unsigned.dmg"
+          echo "c5938155c3d8375e262ade1276075ce87e6283bcd7aa8fd6b7fe72b370e7d348  $RUNNER_TEMP/cathe/CATHE-RustDesk-arm64-1.5.5-unsigned.dmg" \
+            | shasum -a 256 -c -
+
+      - name: Mount and inspect
+        shell: bash
+        run: |
+          set -uo pipefail
+          DMG="$RUNNER_TEMP/cathe/CATHE-RustDesk-arm64-1.5.5-unsigned.dmg"
+          MOUNT="$RUNNER_TEMP/cathe/mount"
+          mkdir -p "$MOUNT"
+          hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT" "$DMG" | tee "$RUNNER_TEMP/cathe/attach.txt"
+          APP="$MOUNT/RustDesk.app"
+          test -d "$APP"
+          APP="$APP" bash -c '
+            set -euo pipefail
+            echo "=== asset files ==="
+            find "$APP/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/assets/cathe" -maxdepth 1 -type f -print | sort
+            echo "=== binary architecture ==="
+            file "$APP/Contents/MacOS/RustDesk"
+            echo "=== version ==="
+            /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Contents/Info.plist"
+            echo "=== codesign info ==="
+            codesign -dv --verbose=4 "$APP" 2>&1 || true
+            echo "=== codesign verify ==="
+            codesign --verify --deep --strict --verbose=4 "$APP" 2>&1 || true
+            echo "=== Gatekeeper assess ==="
+            spctl --assess --type execute --verbose=4 "$APP" 2>&1 || true
+          ' 2>&1 | tee "$RUNNER_TEMP/cathe/inspect.txt"
+
+      - name: Launch smoke on hosted Mac
+        shell: bash
+        run: |
+          set -uo pipefail
+          MOUNT="$RUNNER_TEMP/cathe/mount"
+          cp -R "$MOUNT/RustDesk.app" "$RUNNER_TEMP/cathe/RustDesk.app"
+          "$RUNNER_TEMP/cathe/RustDesk.app/Contents/MacOS/RustDesk" \
+            > "$RUNNER_TEMP/cathe/stdout.log" 2>&1 &
+          APP_PID=$!
+          sleep 20
+          echo "launched_pid=$APP_PID" | tee "$RUNNER_TEMP/cathe/launch.txt"
+          if kill -0 "$APP_PID" 2>/dev/null; then
+            echo "process_alive_after_20s=true" | tee -a "$RUNNER_TEMP/cathe/launch.txt"
+          else
+            echo "process_alive_after_20s=false" | tee -a "$RUNNER_TEMP/cathe/launch.txt"
+          fi
+          pgrep -fl RustDesk | head -20 | tee -a "$RUNNER_TEMP/cathe/launch.txt" || true
+          screencapture -x "$RUNNER_TEMP/cathe/screen.png" || true
+          log show --last 1m --predicate 'process == "RustDesk"' --style compact 2>/dev/null | tail -120 > "$RUNNER_TEMP/cathe/system.log" || true
+          kill "$APP_PID" 2>/dev/null || true
+          sleep 2
+          kill -9 "$APP_PID" 2>/dev/null || true
+          hdiutil detach "$MOUNT" || true
+          true
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cathe-dmg-verification
+          path: ${{ runner.temp }}/cathe/
+          if-no-files-found: warn
